@@ -1,0 +1,6 @@
+{
+  "name": "KrishiMitra",
+  "description": "A production-ready AI farming assistant platform for Indian farmers featuring multilingual AI chat, weather alerts, crop advisory, and admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
