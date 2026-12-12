@@ -16,9 +16,11 @@ import java.util.UUID
         FarmEntity::class,
         UserCropEntity::class,
         ChatMessageEntity::class,
-        AlertEntity::class
+        AlertEntity::class,
+        ProductOrderEntity::class,
+        ProductReviewEntity::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -27,6 +29,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun userCropDao(): UserCropDao
     abstract fun chatMessageDao(): ChatMessageDao
     abstract fun alertDao(): AlertDao
+    abstract fun orderDao(): OrderDao
+    abstract fun productReviewDao(): ProductReviewDao
 
     companion object {
         @Volatile
@@ -39,6 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "krishimitra_database"
                 )
+                .fallbackToDestructiveMigration()
                 .addCallback(DatabaseCallback(scope))
                 .build()
                 INSTANCE = instance
@@ -56,8 +61,85 @@ abstract class AppDatabase : RoomDatabase() {
                         populateInitialAlerts(database.alertDao())
                         populateInitialProfile(database.profileDao())
                         populateInitialCrops(database.userCropDao())
+                        populateInitialReviews(database.productReviewDao())
                     }
                 }
+            }
+
+            suspend fun populateInitialReviews(reviewDao: ProductReviewDao) {
+                val initialReviews = listOf(
+                    ProductReviewEntity(
+                        id = "rev_1",
+                        productId = "aeroponic_tower_stand",
+                        farmerName = "Suresh Patil",
+                        rating = 5,
+                        comment = "Exceptional build quality! I grew spinach and coriander in just 3 weeks. Saving lots of water in my dry region."
+                    ),
+                    ProductReviewEntity(
+                        id = "rev_2",
+                        productId = "aeroponic_tower_stand",
+                        farmerName = "Gagan Deep",
+                        rating = 4,
+                        comment = "Modular design is great. Setup took 1 hour, but worth it. My strawberries are thriving!"
+                    ),
+                    ProductReviewEntity(
+                        id = "rev_3",
+                        productId = "submersible_mist_pump",
+                        farmerName = "Ramesh Rao",
+                        rating = 5,
+                        comment = "Runs absolutely silent! The 12V supply is safe and hasn't failed in 3 months of continuous use."
+                    ),
+                    ProductReviewEntity(
+                        id = "rev_4",
+                        productId = "submersible_mist_pump",
+                        farmerName = "Karan Singh",
+                        rating = 4,
+                        comment = "Good pressure, easily runs 5 vertical modules. Needs a clean water source to avoid clogging."
+                    ),
+                    ProductReviewEntity(
+                        id = "rev_5",
+                        productId = "misting_nozzles_12",
+                        farmerName = "Amit Kumar",
+                        rating = 4,
+                        comment = "Very fine mist, exactly what is needed for aeroponics. The slip-lock fittings are leak-free."
+                    ),
+                    ProductReviewEntity(
+                        id = "rev_6",
+                        productId = "misting_nozzles_12",
+                        farmerName = "Sunita Devi",
+                        rating = 5,
+                        comment = "Saves water and creates a beautiful mist. Brass tips are of excellent quality."
+                    ),
+                    ProductReviewEntity(
+                        id = "rev_7",
+                        productId = "hydroponic_net_pots",
+                        farmerName = "Manoj Joshi",
+                        rating = 5,
+                        comment = "Strong plastics, didn't break even when exposed to direct sun. Highly reusable."
+                    ),
+                    ProductReviewEntity(
+                        id = "rev_8",
+                        productId = "liquid_nutrient_ab",
+                        farmerName = "Chandra Sekhar",
+                        rating = 5,
+                        comment = "My tomato plants doubled in size after starting this formula. Excellent NPK balance."
+                    ),
+                    ProductReviewEntity(
+                        id = "rev_9",
+                        productId = "seed_sowing_machine",
+                        farmerName = "Vikram Rathore",
+                        rating = 5,
+                        comment = "Excellent seeder! Saved so much time sowing corn and soybean. Adjustable spacing works perfectly."
+                    ),
+                    ProductReviewEntity(
+                        id = "rev_10",
+                        productId = "seed_sowing_machine",
+                        farmerName = "Pradeep Rao",
+                        rating = 4,
+                        comment = "Ergonomic design, lightweight. Sowing is uniform and hassle-free."
+                    )
+                )
+                initialReviews.forEach { reviewDao.insertReview(it) }
             }
 
             suspend fun populateInitialAlerts(alertDao: AlertDao) {

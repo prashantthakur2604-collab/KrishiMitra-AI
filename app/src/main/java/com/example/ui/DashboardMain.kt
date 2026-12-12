@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -13,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -137,7 +139,20 @@ fun DashboardMainView(viewModel: KrishiViewModel) {
                     onClick = { selectedTab = 3 },
                     icon = {
                         Icon(
-                            imageVector = if (selectedTab == 3) Icons.Default.WorkspacePremium else Icons.Outlined.WorkspacePremium,
+                            imageVector = if (selectedTab == 3) Icons.Default.Storefront else Icons.Outlined.Storefront,
+                            contentDescription = "Shop"
+                        )
+                    },
+                    label = { Text("Agri Shop", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                    modifier = Modifier.testTag("tab_shop")
+                )
+
+                NavigationBarItem(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    icon = {
+                        Icon(
+                            imageVector = if (selectedTab == 4) Icons.Default.WorkspacePremium else Icons.Outlined.WorkspacePremium,
                             contentDescription = "Member"
                         )
                     },
@@ -146,11 +161,11 @@ fun DashboardMainView(viewModel: KrishiViewModel) {
                 )
 
                 NavigationBarItem(
-                    selected = selectedTab == 4,
-                    onClick = { selectedTab = 4 },
+                    selected = selectedTab == 5,
+                    onClick = { selectedTab = 5 },
                     icon = {
                         Icon(
-                            imageVector = if (selectedTab == 4) Icons.Default.AdminPanelSettings else Icons.Outlined.AdminPanelSettings,
+                            imageVector = if (selectedTab == 5) Icons.Default.AdminPanelSettings else Icons.Outlined.AdminPanelSettings,
                             contentDescription = "Admin"
                         )
                     },
@@ -160,6 +175,15 @@ fun DashboardMainView(viewModel: KrishiViewModel) {
             }
         }
     ) { innerPadding ->
+        val activePushNotification by viewModel.activePushNotification.collectAsState()
+        val productInquiryToast by viewModel.productInquiryToast.collectAsState()
+
+        LaunchedEffect(viewModel) {
+            viewModel.navigateToTab.collect { tabIndex ->
+                selectedTab = tabIndex
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -169,8 +193,55 @@ fun DashboardMainView(viewModel: KrishiViewModel) {
                 0 -> ChatView(viewModel)
                 1 -> WeatherView(viewModel)
                 2 -> CropView(viewModel)
-                3 -> ProfileView(viewModel)
-                4 -> AdminView(viewModel)
+                3 -> ShopView(viewModel)
+                4 -> ProfileView(viewModel)
+                5 -> AdminView(viewModel)
+            }
+
+            AnimatedVisibility(
+                visible = activePushNotification != null,
+                enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(16.dp)
+                    .zIndex(99f)
+            ) {
+                activePushNotification?.let { alert ->
+                    PushNotificationBanner(
+                        alert = alert,
+                        onDismiss = { viewModel.dismissPushNotification() },
+                        onAction = {
+                            viewModel.dismissPushNotification()
+                            selectedTab = 1
+                        }
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = productInquiryToast != null,
+                enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(16.dp)
+                    .zIndex(100f)
+            ) {
+                productInquiryToast?.let { productName ->
+                    LaunchedEffect(productName) {
+                        kotlinx.coroutines.delay(6000)
+                        viewModel.dismissProductInquiryToast()
+                    }
+                    ProductInquiryToastBanner(
+                        productName = productName,
+                        onDismiss = { viewModel.dismissProductInquiryToast() },
+                        onAction = {
+                            viewModel.dismissProductInquiryToast()
+                            selectedTab = 0
+                        }
+                    )
+                }
             }
         }
     }
@@ -291,6 +362,187 @@ fun AlertOverlayItem(alert: AlertEntity, onRead: () -> Unit) {
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PushNotificationBanner(
+    alert: AlertEntity,
+    onDismiss: () -> Unit,
+    onAction: () -> Unit
+) {
+    val indicatorColor = when (alert.severity) {
+        "critical" -> MaterialTheme.colorScheme.error
+        "warning" -> Color(0xFFFF9800)
+        else -> Color(0xFF4CAF50)
+    }
+
+    val icon = when (alert.type) {
+        "heat_stress" -> Icons.Default.Thermostat
+        "heavy_rain" -> Icons.Default.Thunderstorm
+        "high_winds" -> Icons.Default.TrendingFlat
+        else -> Icons.Default.Warning
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("push_banner_card"),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(indicatorColor.copy(alpha = 0.15f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = indicatorColor,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Krishi Alert • Just Now",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = indicatorColor
+                    )
+                }
+                Text(
+                    text = alert.title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Text(
+                    text = alert.message,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    lineHeight = 15.sp,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("push_dismiss_btn").height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text("Dismiss", fontSize = 11.sp)
+                    }
+                    Button(
+                        onClick = onAction,
+                        modifier = Modifier.testTag("push_action_btn").height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text("Diagnose", fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProductInquiryToastBanner(
+    productName: String,
+    onDismiss: () -> Unit,
+    onAction: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("product_inquiry_toast_card"),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ChatBubble,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Inquiry Sent to Expert AI!",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Asked about usage of:",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                )
+                Text(
+                    text = productName,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("inquiry_dismiss_btn").height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text("Dismiss", fontSize = 11.sp)
+                }
+                Button(
+                    onClick = onAction,
+                    modifier = Modifier.testTag("inquiry_view_chat_btn").height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Text("Go to Chat", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

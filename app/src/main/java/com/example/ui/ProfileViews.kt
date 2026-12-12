@@ -1,5 +1,17 @@
 package com.example.ui
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
 import androidx.compose.animation.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,6 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import com.example.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,13 +63,52 @@ fun ProfileView(viewModel: KrishiViewModel) {
     ) {
         // --- Header Section ---
         item {
-            Text(
-                text = "Member Center",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(130.dp),
+                shape = RoundedCornerShape(20.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_farm_profile_bg_1782302546427),
+                        contentDescription = "Farm Profile Background",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.75f)
+                                    )
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        Text(
+                            text = "Member Center",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Manage rural profile, land details & subscriptions",
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+            }
         }
 
         // --- User Account & Auth Banner ---
@@ -142,6 +197,47 @@ fun ProfileView(viewModel: KrishiViewModel) {
                             }
                         )
                         ProfileMetadataChip("Telemetry Coordinates", "${currentProfile?.latitude ?: 20.85}, ${currentProfile?.longitude ?: 79.32}")
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    
+                    val profileContext = LocalContext.current
+                    val profileLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.RequestMultiplePermissions()
+                    ) { permissions ->
+                        val fineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+                        val coarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+                        if (fineGranted || coarseGranted) {
+                            fetchAndStoreProfileLocation(profileContext, viewModel)
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            val listToRequest = mutableListOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                listToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            profileLauncher.launch(listToRequest.toTypedArray())
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("sync_gps_button"),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MyLocation,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Detect Current GPS Location", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -526,5 +622,57 @@ fun LanguageCompactButton(langId: String, text: String, current: String, onClick
             fontSize = 11.sp,
             color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+private fun fetchAndStoreProfileLocation(context: Context, viewModel: KrishiViewModel) {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    ) {
+        val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
+        fusedLocationClient.lastLocation
+            .addOnSuccessListener { location: Location? ->
+                if (location != null) {
+                    Log.d("ProfileView", "Fused location loaded in profile: ${location.latitude}, ${location.longitude}")
+                    viewModel.updateProfileLocation(location.latitude, location.longitude)
+                } else {
+                    try {
+                        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                        val providers = locationManager.getProviders(true)
+                        var bestLocation: Location? = null
+                        for (provider in providers) {
+                            val l = locationManager.getLastKnownLocation(provider) ?: continue
+                            if (bestLocation == null || l.accuracy < bestLocation.accuracy) {
+                                bestLocation = l
+                            }
+                        }
+                        if (bestLocation != null) {
+                            Log.d("ProfileView", "LocationManager location loaded in profile: ${bestLocation.latitude}, ${bestLocation.longitude}")
+                            viewModel.updateProfileLocation(bestLocation.latitude, bestLocation.longitude)
+                        }
+                    } catch (e: Exception) {
+                        Log.e("ProfileView", "LocationManager failed in profile", e)
+                    }
+                }
+            }
+            .addOnFailureListener { e ->
+                Log.e("ProfileView", "Fused location failed, trying fallback LocationManager", e)
+                try {
+                    val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                    val providers = locationManager.getProviders(true)
+                    var bestLocation: Location? = null
+                    for (provider in providers) {
+                        val l = locationManager.getLastKnownLocation(provider) ?: continue
+                        if (bestLocation == null || l.accuracy < bestLocation.accuracy) {
+                            bestLocation = l
+                        }
+                    }
+                    if (bestLocation != null) {
+                        viewModel.updateProfileLocation(bestLocation.latitude, bestLocation.longitude)
+                    }
+                } catch (ex: Exception) {
+                    Log.e("ProfileView", "Fallback LocationManager failure", ex)
+                }
+            }
     }
 }

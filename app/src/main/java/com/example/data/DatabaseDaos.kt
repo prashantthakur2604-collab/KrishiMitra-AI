@@ -11,6 +11,9 @@ interface ProfileDao {
     @Query("SELECT * FROM profiles WHERE id = :id LIMIT 1")
     suspend fun getProfile(id: String): ProfileEntity?
 
+    @Query("SELECT * FROM profiles ORDER BY createdAt DESC")
+    fun getAllProfilesFlow(): Flow<List<ProfileEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProfile(profile: ProfileEntity)
 
@@ -71,3 +74,28 @@ interface AlertDao {
     @Delete
     suspend fun deleteAlert(alert: AlertEntity)
 }
+
+@Dao
+interface OrderDao {
+    @Query("SELECT * FROM product_orders ORDER BY createdAt DESC")
+    fun getAllOrdersFlow(): Flow<List<ProductOrderEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrder(order: ProductOrderEntity)
+
+    @Delete
+    suspend fun deleteOrder(order: ProductOrderEntity)
+}
+
+@Dao
+interface ProductReviewDao {
+    @Query("SELECT * FROM product_reviews WHERE productId = :productId ORDER BY timestamp DESC")
+    fun getReviewsForProductFlow(productId: String): Flow<List<ProductReviewEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReview(review: ProductReviewEntity)
+
+    @Query("SELECT AVG(rating) FROM product_reviews WHERE productId = :productId")
+    fun getAverageRatingForProductFlow(productId: String): Flow<Float?>
+}
+

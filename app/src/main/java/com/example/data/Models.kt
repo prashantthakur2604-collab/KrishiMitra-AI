@@ -66,3 +66,27 @@ data class AlertEntity(
     val isRead: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "product_orders")
+data class ProductOrderEntity(
+    @PrimaryKey val orderId: String,
+    val userId: String,
+    val productsJson: String, // Comma separated names of products or simple JSON list of items purchased
+    val totalAmount: Double,
+    val discountAmount: Double,
+    val shippingAddress: String,
+    val paymentMethod: String,
+    val status: String, // "Processing", "Shipped", "Delivered"
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "product_reviews")
+data class ProductReviewEntity(
+    @PrimaryKey val id: String,
+    val productId: String,
+    val farmerName: String,
+    val rating: Int, // 1 to 5
+    val comment: String,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
